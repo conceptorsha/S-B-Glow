@@ -1,0 +1,23 @@
+# Python virtual environments (current and old)
+.venv/
+.venv-*/
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+
+# Node.js dependencies and Next.js build output
+node_modules/
+.next/
+out/
+
+# Secrets: never commit real environment files (.env.example is fine)
+.env
+.env.*
+!.env.example
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
