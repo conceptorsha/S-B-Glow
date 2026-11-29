@@ -200,6 +200,35 @@ erDiagram
 - Product variants (size, colour), reviews, coupons, and tax. These are not in the Phase 2 list.
 - Payment provider integration. `payments` only records the outcome.
 
+## Inspecting the database and running SQL
+
+Written for: developers who need to look at data or run queries by hand.
+
+**Option 1: Supabase dashboard (no setup).** Open the project, then:
+- *Table Editor* lists every table, shows rows, and lets you filter and edit them.
+- *SQL Editor* runs any SQL. Example: `select * from products;`
+
+**Option 2: `psql` from a terminal.** Use the connection string in `backend/.env` (`DATABASE_URL`), changing the driver prefix from `postgresql+psycopg://` to `postgresql://`. Put the password in the `PGPASSWORD` environment variable rather than typing it on the command line. Supabase requires SSL, so also set `PGSSLMODE=require`.
+
+```bash
+psql "postgresql://USER@HOST:5432/DBNAME"
+\dt              -- list tables
+\d products      -- columns, constraints, and indexes for one table
+\di              -- list indexes
+select version_num from alembic_version;   -- current migration
+\q               -- quit
+```
+
+**Option 3: from Python, using the app's own engine.**
+
+```bash
+cd backend
+.venv\Scripts\python.exe -c "from sqlalchemy import text; from app.db import engine; \
+with engine.connect() as c: print(c.execute(text('select count(*) from users')).scalar())"
+```
+
+**Checking that the schema matches the models:** from `backend/`, run `alembic check`. It prints "No new upgrade operations detected" when the database is up to date.
+
 ## Changing the schema
 
 1. Edit `backend/app/models.py`.
