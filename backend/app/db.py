@@ -1,24 +1,9 @@
-import os
 from collections.abc import Iterator
-from pathlib import Path
 
-from dotenv import load_dotenv
 from sqlalchemy import MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-# Load backend/.env regardless of the directory the server is started from.
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-
-
-def get_database_url() -> str:
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError(
-            "DATABASE_URL is not set. Copy backend/.env.example to backend/.env "
-            "and fill in the Supabase connection string."
-        )
-    return url
-
+from app.config import get_settings
 
 # Deterministic constraint names so Alembic migrations and models always agree.
 NAMING_CONVENTION = {
@@ -32,6 +17,11 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def get_database_url() -> str:
+    """The PostgreSQL URL from backend/.env. Used by the app engine and by Alembic."""
+    return get_settings().database_url
 
 
 engine = create_engine(get_database_url(), pool_pre_ping=True)

@@ -19,6 +19,9 @@ erDiagram
     ORDERS ||--|{ ORDER_ITEMS : contains
     ORDERS ||--o{ PAYMENTS : "paid by"
     ORDERS ||--o| SHIPPING_INFORMATION : "shipped via"
+    ORDERS ||--o{ ORDER_STATUS_EVENTS : "history of"
+    ORDERS ||--o{ INVENTORY_MOVEMENTS : "stock change for"
+    PRODUCTS ||--o{ INVENTORY_MOVEMENTS : "stock history of"
 
     USERS {
         uuid id PK
@@ -163,6 +166,32 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+
+    INVENTORY_MOVEMENTS {
+        uuid id PK
+        uuid product_id FK "nullable"
+        uuid order_id FK "nullable"
+        int on_hand_delta
+        int reserved_delta
+        string reason
+        string note "nullable"
+        timestamptz created_at
+    }
+
+    ORDER_STATUS_EVENTS {
+        uuid id PK
+        uuid order_id FK
+        string from_status "nullable"
+        string to_status
+        string note "nullable"
+        timestamptz created_at
+    }
+
+    REVOKED_TOKENS {
+        string jti PK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
 ```
 
 ## Tables
@@ -182,6 +211,9 @@ erDiagram
 | `order_items` | Lines within an order. | `product_name` and `unit_price` are copied at purchase time. `product_id` becomes `NULL` if the product is deleted. |
 | `payments` | Payment attempts and results for an order. | `provider_payment_id` is unique when present. `status` is one of `pending`, `succeeded`, `failed`, `refunded`. |
 | `shipping_information` | Shipment for an order, 1:1. | The address is copied in, so edits to the address book do not change past shipments. Holds carrier, tracking, and ship/deliver times. |
+| `inventory_movements` | Append-only log of every stock change. | `reason` is one of `restock`, `adjustment`, `reservation`, `release`, `sale`. Each row must change stock (deltas not both zero). History survives product or order deletion (`SET NULL`). |
+| `order_status_events` | One row per order status change, for order history. | Deleted with its order (`CASCADE`). |
+| `revoked_tokens` | Access tokens logged out before they expired. | `jti` is the primary key. Rows can be deleted once `expires_at` has passed. |
 
 ## Decisions
 

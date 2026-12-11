@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -264,6 +264,11 @@ class Order(TimestampMixin, Base):
     shipping: Mapped["ShippingInformation | None"] = relationship(
         back_populates="order", uselist=False, cascade="all, delete-orphan"
     )
+    status_events: Mapped[list["OrderStatusEvent"]] = relationship(
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="OrderStatusEvent.created_at",
+    )
 
 
 class OrderItem(Base):
@@ -340,3 +345,74 @@ class ShippingInformation(TimestampMixin, Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     order: Mapped[Order] = relationship(back_populates="shipping")
+
+
+# --- Audit and auth support ---------------------------------------------------
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class RevokedToken(Base):
+    """Access tokens that were logged out before they expired. Rows can be deleted once expires_at has passed."""
+
+    __tablename__ = "revoked_tokens"
+    __table_args__ = (Index("ix_revoked_tokens_expires_at", "expires_at"),)
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+
+class InventoryMovement(Base):
+    """Append-only log of every stock change. The stock levels themselves live in inventory."""
+
+    __tablename__ = "inventory_movements"
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('restock', 'adjustment', 'reservation', 'release', 'sale')",
+            name="ck_inventory_movements_reason",
+        ),
+        CheckConstraint(
+            "on_hand_delta <> 0 OR reserved_delta <> 0",
+            name="ck_inventory_movements_nonzero",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    # Nullable so the history survives a product being deleted.
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL"), index=True
+    )
+    order_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL"), index=True
+    )
+    on_hand_delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    reserved_delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(20), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False, index=True
+    )
+
+
+class OrderStatusEvent(Base):
+    """One row per order status change, so the order history can be shown."""
+
+    __tablename__ = "order_status_events"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    from_status: Mapped[str | None] = mapped_column(String(20))
+    to_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+    order: Mapped[Order] = relationship(back_populates="status_events")
