@@ -71,7 +71,7 @@ docs/       architecture and documentation
 ## Project status
 
 - [x] Phase 1: environment, project structure, backend and frontend start
-- [ ] Phase 2: database (Supabase, SQLAlchemy, Alembic)
+- [x] Phase 2: database (Supabase, SQLAlchemy, Alembic)
 - [ ] Phase 3: backend features (auth, products, cart, orders, inventory)
 - [ ] Phase 4: frontend pages
 - [ ] Phase 5: integration
